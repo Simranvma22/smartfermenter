@@ -1,4 +1,5 @@
 
+
 # Python virtual environment
 .venv/
 venv/
@@ -12,9 +13,6 @@ __pycache__/
 
 # Jupyter temporary files
 .ipynb_checkpoints/
-
-# Model files (we will decide later which models to upload)
-# *.pkl
 
 # Operating system files
 .DS_Store

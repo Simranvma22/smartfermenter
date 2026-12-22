@@ -4,15 +4,16 @@
 # MACHINE LEARNING MODEL TRAINING
 # ==========================================
 
-# 1. Import libraries
+# 1. IMPORT LIBRARIES
 
 from pathlib import Path
 
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
+import joblib
 
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import train_test_split, cross_val_score
 from sklearn.impute import SimpleImputer
 from sklearn.preprocessing import StandardScaler
 from sklearn.pipeline import Pipeline
@@ -21,13 +22,16 @@ from sklearn.linear_model import LinearRegression
 from sklearn.tree import DecisionTreeRegressor
 from sklearn.ensemble import RandomForestRegressor
 
-from sklearn.metrics import mean_absolute_error
-from sklearn.metrics import mean_squared_error
-from sklearn.metrics import r2_score
+from sklearn.metrics import (
+    mean_absolute_error,
+    mean_squared_error,
+    r2_score
+)
 
-import joblib
 
-# 2. Load the dataset
+# ==========================================
+# 2. LOAD DATASET
+# ==========================================
 
 project_folder = Path(__file__).parent
 
@@ -38,35 +42,44 @@ data = pd.read_csv(file_path)
 print("Dataset loaded successfully!")
 print("Dataset shape:", data.shape)
 
-# 3. Define target variable
+
+# ==========================================
+# 3. DATA PREPARATION
+# ==========================================
 
 target = "Biomass (g/L)"
 
-# Remove rows where the target is missing
+# Convert target into numerical format
+data[target] = pd.to_numeric(
+    data[target],
+    errors="coerce"
+)
+
+# Remove observations with missing target values
 data = data.dropna(subset=[target])
 
-# Convert target to numerical format if needed
-data[target] = pd.to_numeric(data[target], errors="coerce")
-
-# Remove rows where target conversion failed
-data = data.dropna(subset=[target])
-
-# 4. Select numerical features
-
+# Select numerical columns
 numeric_data = data.select_dtypes(include="number")
 
+# Separate input features and target
 X = numeric_data.drop(columns=[target])
 
 y = numeric_data[target]
 
-print("\nFeatures selected:")
-print(X.columns.tolist())
+feature_names = X.columns.tolist()
+
+print("\nSelected features:")
+print(feature_names)
 
 print("\nTarget variable:", target)
 
 print("Number of observations:", len(X))
+print("Number of features:", len(feature_names))
 
-# 5. Split data into training and testing sets
+
+# ==========================================
+# 4. TRAIN-TEST SPLIT
+# ==========================================
 
 X_train, X_test, y_train, y_test = train_test_split(
     X,
@@ -78,7 +91,10 @@ X_train, X_test, y_train, y_test = train_test_split(
 print("\nTraining observations:", len(X_train))
 print("Testing observations:", len(X_test))
 
-# 6. Create machine learning models
+
+# ==========================================
+# 5. CREATE MACHINE LEARNING MODELS
+# ==========================================
 
 models = {
 
@@ -100,68 +116,152 @@ models = {
             random_state=42
         ))
     ])
+
 }
 
-# 7. Train and evaluate models
+
+# ==========================================
+# 6. CROSS-VALIDATION AND MODEL EVALUATION
+# ==========================================
 
 results = []
 
 predictions = {}
 
+trained_models = {}
+
 for name, model in models.items():
 
-    # Train model
+    print(f"\nEvaluating {name}...")
+    print("-" * 40)
+
+    # CROSS-VALIDATION
+    cv_scores = cross_val_score(
+        model,
+        X_train,
+        y_train,
+        cv=5,
+        scoring="neg_root_mean_squared_error"
+    )
+
+    # Convert negative RMSE into positive values
+    cv_rmse = -cv_scores
+
+    # Calculate average cross-validation RMSE
+    mean_cv_rmse = cv_rmse.mean()
+
+    # Train model on complete training dataset
     model.fit(X_train, y_train)
 
-    # Predict biomass
-    y_pred = model.predict(X_test)
+    trained_models[name] = model
 
-    predictions[name] = y_pred
+    # Predictions on training and testing datasets
+    train_pred = model.predict(X_train)
 
-    # Calculate evaluation metrics
-    mae = mean_absolute_error(y_test, y_pred)
+    test_pred = model.predict(X_test)
 
-    rmse = np.sqrt(mean_squared_error(y_test, y_pred))
+    predictions[name] = test_pred
 
-    r2 = r2_score(y_test, y_pred)
+    # TRAINING METRICS
+    train_mae = mean_absolute_error(
+        y_train,
+        train_pred
+    )
 
-    # Store results
+    train_rmse = np.sqrt(
+        mean_squared_error(y_train, train_pred)
+    )
+
+    train_r2 = r2_score(y_train, train_pred)
+
+    # TESTING METRICS
+    test_mae = mean_absolute_error(
+        y_test,
+        test_pred
+    )
+
+    test_rmse = np.sqrt(
+        mean_squared_error(y_test, test_pred)
+    )
+
+    test_r2 = r2_score(y_test, test_pred)
+
+    # STORE RESULTS
     results.append({
+
         "Model": name,
-        "MAE": mae,
-        "RMSE": rmse,
-        "R2": r2
+
+        "CV_RMSE": mean_cv_rmse,
+
+        "Train_MAE": train_mae,
+        "Test_MAE": test_mae,
+
+        "Train_RMSE": train_rmse,
+        "Test_RMSE": test_rmse,
+
+        "Train_R2": train_r2,
+        "Test_R2": test_r2
+
     })
 
-    print(f"\n{name}")
-    print("-" * 30)
-    print("MAE:", round(mae, 4))
-    print("RMSE:", round(rmse, 4))
-    print("R2 Score:", round(r2, 4))
+    print("Mean CV RMSE:", round(mean_cv_rmse, 4))
 
-# 8. Compare model performance
+    print("Training RMSE:", round(train_rmse, 4))
+
+    print("Testing RMSE:", round(test_rmse, 4))
+
+    print("Testing R2:", round(test_r2, 4))
+
+
+# ==========================================
+# 7. COMPARE ALL MODELS
+# ==========================================
 
 results_df = pd.DataFrame(results)
 
+# Lower cross-validation RMSE is better
 results_df = results_df.sort_values(
-    by="R2",
-    ascending=False
+    by="CV_RMSE",
+    ascending=True
 )
 
-print("\nMODEL COMPARISON")
+print("\nFINAL MODEL COMPARISON")
+
 print(results_df.to_string(index=False))
 
-# 9. Select the best model based on R2
+
+# ==========================================
+# 8. SELECT THE BEST MODEL
+# ==========================================
 
 best_model_name = results_df.iloc[0]["Model"]
 
-best_model = models[best_model_name]
+best_model = trained_models[best_model_name]
 
 best_predictions = predictions[best_model_name]
 
-print("\nBest model based on test R2:", best_model_name)
+print("\nSelected model based on lowest CV RMSE:")
 
-# 10. Plot actual vs predicted biomass
+print(best_model_name)
+
+print("\nFINAL TEST PERFORMANCE")
+
+print("MAE:", round(
+    mean_absolute_error(y_test, best_predictions), 4
+))
+
+print("RMSE:", round(
+    np.sqrt(mean_squared_error(y_test, best_predictions)), 4
+))
+
+print("R2:", round(
+    r2_score(y_test, best_predictions), 4
+))
+
+
+# ==========================================
+# 9. ACTUAL VS PREDICTED BIOMASS
+# ==========================================
 
 plt.figure(figsize=(8, 6))
 
@@ -171,9 +271,15 @@ plt.scatter(
     alpha=0.7
 )
 
-minimum = min(y_test.min(), best_predictions.min())
+minimum = min(
+    y_test.min(),
+    best_predictions.min()
+)
 
-maximum = max(y_test.max(), best_predictions.max())
+maximum = max(
+    y_test.max(),
+    best_predictions.max()
+)
 
 plt.plot(
     [minimum, maximum],
@@ -185,13 +291,48 @@ plt.xlabel("Actual Biomass (g/L)")
 
 plt.ylabel("Predicted Biomass (g/L)")
 
-plt.title(f"Actual vs Predicted Biomass - {best_model_name}")
+plt.title(
+    f"Actual vs Predicted Biomass - {best_model_name}"
+)
 
 plt.tight_layout()
 
 plt.show()
 
-# 11. Save the best trained model
+
+# ==========================================
+# 10. RESIDUAL ANALYSIS
+# ==========================================
+
+residuals = y_test - best_predictions
+
+plt.figure(figsize=(8, 6))
+
+plt.scatter(
+    best_predictions,
+    residuals,
+    alpha=0.7
+)
+
+plt.axhline(
+    y=0,
+    linestyle="--"
+)
+
+plt.xlabel("Predicted Biomass (g/L)")
+
+plt.ylabel("Residuals (g/L)")
+
+plt.title("Residual Plot")
+
+plt.tight_layout()
+
+plt.show()
+
+
+# ==========================================
+# 11. SAVE THE SELECTED MODEL
+# ==========================================
 
 model_folder = project_folder / "models"
 
@@ -201,6 +342,13 @@ model_path = model_folder / "best_model.pkl"
 
 joblib.dump(best_model, model_path)
 
-print("\nBest model saved successfully!")
+print("\nSelected model saved successfully!")
+
+print("Selected model:", best_model_name)
 
 print("Saved location:", model_path)
+
+
+# ==========================================
+# END OF SMARTFERMENT MODEL TRAINING
+# ==========================================
