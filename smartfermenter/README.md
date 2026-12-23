@@ -156,3 +156,18 @@ Biotechnology Undergraduate Student
 
 **Project:** SmartFerment  
 **Domain:** Biotechnology | Bioprocess Engineering | Data Science | Machine Learning
+
+## Dataset and Attribution
+
+The fermentation dataset used in this project is based on:
+
+Pensupa, N., Treebuppachartsakul, T., and Pechprasarn, S. (2023).
+Machine Learning Models Using Data Mining for Biomass
+Production from Yarrowia lipolytica Fermentation.
+Fermentation, 9(3), 239.
+
+https://doi.org/10.3390/fermentation9030239
+
+The dataset was originally compiled from 15 research publications.
+All credit for the original experimental data belongs to the
+respective researchers and source publications.
