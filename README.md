@@ -1,5 +1,12 @@
 # SmartFerment 🚀
 ### Machine Learning-Based Fermentation Analysis and Biomass Prediction
+## 🚀 Live Demo
+
+Try SmartFerment here:
+
+**[Open SmartFerment Web App](https://smartfermenter-wd7q5zikeyb3g2sjmh8okf.streamlit.app/)**
+
+The application allows users to enter fermentation parameters and obtain a machine-learning-based biomass prediction.
 
 ## 📌 Project Overview
 
